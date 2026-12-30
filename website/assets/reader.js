@@ -789,13 +789,32 @@ initReader();
     if (value >= 1024) return formatNumber(value / 1024) + "k";
     return formatNumber(value);
   }
+  function updateSlider(figure, spec) {
+    var slider = figure.querySelector(".kizi-slider");
+    var output = figure.querySelector(".kizi-slider-output");
+    var rows = figure.querySelectorAll(".kizi-bar-row");
+    if (!slider || !output || !rows.length || !spec || !spec.points || !spec.series) return;
+    var scale = spec.scale || "log";
+    var max = 0;
+    spec.series.forEach(function (series) { series.values.forEach(function (v) { if (v > max) max = v; }); });
+    var position = Number(slider.value);
+    if (!isFinite(position)) return;
+    var point = interpolate(spec.points, position, scale);
+    output.textContent = (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(Math.round(point));
+    rows.forEach(function (row, seriesIndex) {
+      if (!spec.series[seriesIndex]) return;
+      var value = interpolate(spec.series[seriesIndex].values, position, scale);
+      var fill = row.querySelector(".kizi-bar-fill");
+      if (fill) fill.style.width = barPercent(value, max, scale).toFixed(2) + "%";
+      var valueNode = row.querySelector(".kizi-bar-value");
+      if (valueNode) valueNode.textContent = formatValue(value, spec.unit);
+    });
+  }
   function initSlider(figure, spec) {
     var slider = figure.querySelector(".kizi-slider");
     var output = figure.querySelector(".kizi-slider-output");
     var rows = figure.querySelectorAll(".kizi-bar-row");
     if (!slider || !output || !rows.length) return;
-    var scale = spec.scale || "log";
-    var max = Math.max.apply(null, spec.series.flatMap(function (series) { return series.values; }));
     // 離散7段階ではなく連続スライダーにする（ドラッグ中も滑らかに追随）
     slider.step = "any";
     if (!figure.querySelector(".kizi-slider-ticks")) {
@@ -809,19 +828,7 @@ initReader();
       });
       slider.parentNode.insertBefore(ticks, slider.nextSibling);
     }
-    function update() {
-      var position = Number(slider.value);
-      var point = interpolate(spec.points, position, scale);
-      // 数値は指の動きに即時追随させる（補間アニメーションで遅らせない）。
-      output.textContent = (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(Math.round(point));
-      rows.forEach(function (row, seriesIndex) {
-        var value = interpolate(spec.series[seriesIndex].values, position, scale);
-        var fill = row.querySelector(".kizi-bar-fill");
-        fill.style.width = barPercent(value, max, scale).toFixed(2) + "%";
-        var valueNode = row.querySelector(".kizi-bar-value");
-        if (valueNode) valueNode.textContent = formatValue(value, spec.unit);
-      });
-    }
+    function update() { updateSlider(figure, spec); }
     slider.addEventListener("input", update);
     // ドラッグ中は棒のtransitionを切って指に遅れず追随させる
     function setActive(active) { figure.classList.toggle("kizi-slider-active", active); }
@@ -915,6 +922,10 @@ initReader();
   var initializedFigures = typeof WeakSet === "function" ? new WeakSet() : null;
   function initFigures(root) {
     (root || document).querySelectorAll("[data-kizi-figure]").forEach(function (figure) {
+      try { initFigure(figure); } catch (error) { /* 1つの図の失敗で他の図・委譲を死なせない */ }
+    });
+  }
+  function initFigure(figure) {
       // 属性ではなく実ノードで初期化済みを判定する。本文HTMLの差し替えで
       // 再挿入されたノードは属性を持っていても未初期化として扱う。
       if (initializedFigures) {
@@ -943,14 +954,44 @@ initReader();
         if (spec.type === "pair-toggle") initPairToggle(figure, spec);
       }
       watchInView(figure);
-    });
   }
+  // 初期化の成否・本文差し替え・旧キャッシュ混在に依存しないイベント委譲。
+  // スライダー操作は常にこの経路でも数値を更新する（実機で初期化が
+  // 届いていなくても動くための最終防衛線）。
+  function delegatedSlider(event) {
+    var slider = event.target && event.target.closest ? event.target.closest(".kizi-slider") : null;
+    if (!slider) return;
+    var figure = slider.closest("[data-kizi-figure]");
+    if (!figure) return;
+    if (event.type === "pointerdown" || event.type === "touchstart") {
+      slider.step = "any";
+      figure.classList.add("kizi-slider-active");
+      return;
+    }
+    if (event.type === "pointerup" || event.type === "pointercancel" || event.type === "touchend" || event.type === "touchcancel") {
+      figure.classList.remove("kizi-slider-active");
+    }
+    try { updateSlider(figure, readSpec(figure)); } catch (error) { /* 表示は静的値のまま */ }
+  }
+  ["input", "change", "pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (type) {
+    document.addEventListener(type, delegatedSlider, { passive: true, capture: true });
+  });
+  ["touchstart", "touchmove", "touchend", "touchcancel"].forEach(function (type) {
+    document.addEventListener(type, delegatedSlider, { passive: true, capture: true });
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest ? event.target.closest(".kizi-toggle-button") : null;
+    if (!button) return;
+    var figure = button.closest("[data-kizi-figure]");
+    if (!figure || (initializedFigures && initializedFigures.has(figure))) return;
+    try { initFigure(figure); } catch (error) { /* 静的表示のまま */ }
+  }, true);
   function watch() {
-    initFigures(document);
     var body = document.querySelector("[data-article-body]");
     if (body && window.MutationObserver) {
       new MutationObserver(function () { initFigures(body); }).observe(body, { childList: true, subtree: true });
     }
+    initFigures(document);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else watch();

@@ -547,7 +547,7 @@ button { color: inherit; }
 
 /* kizi figure components (declarative specs, see docs/article-format.md) */
 .kizi-figure { max-width: 100%; margin: 2.5em 0; padding: clamp(14px, 4vw, 28px); border: 1px solid var(--line); background: var(--panel); font-family: var(--sans); line-height: 1.6; }
-.kizi-figure-title { margin: 0 0 16px; font-size: 12.5px; font-weight: 750; letter-spacing: .02em; }
+.kizi-figure-title { margin: 0 0 16px; color: var(--ink); opacity: 1; font-size: 14px; font-weight: 800; letter-spacing: .02em; }
 .kizi-figure-caption { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .kizi-figure-note { margin: 14px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
 .kizi-figure-image { width: 100%; max-width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
@@ -663,3 +663,8 @@ button { color: inherit; }
 .kizi-slider::-moz-range-track { height: 6px; border-radius: 999px; background: var(--paper-strong); }
 .kizi-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .kizi-figure-image { display: block; }
+
+/* 図見出し・キャプションのコントラスト確保（2026-12-30再修正） */
+.kizi-figure { color: var(--ink); }
+.kizi-figure-title, .kizi-shelf-label { color: var(--ink) !important; opacity: 1 !important; }
+.kizi-figure-caption, .kizi-figure-note { color: color-mix(in srgb, var(--ink) 78%, var(--panel)); }

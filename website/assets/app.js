@@ -68,9 +68,11 @@ function initReadingProgress() {
 function initServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   addEventListener("load", () => {
-    navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch((error) => {
-      console.warn("kizi service worker could not be registered", error);
-    });
+    navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch((error) => {
+        console.warn("kizi service worker could not be registered", error);
+      });
   });
 }
 
