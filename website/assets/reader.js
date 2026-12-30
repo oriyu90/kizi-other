@@ -88,17 +88,17 @@ const I18N = {
 
 const EXTRA_I18N = {
   ja: { readLater: "あとで読む", readLaterPageDeck: "あとで読みたい記事を、この端末に保存して一覧で確認できます。", noReadLater: "あとで読む記事はまだありません。", removeReadLater: "あとで読むから削除", readLaterAdd: "あとで読む", readLaterRemove: "あとで読むから削除", shareArticle: "この記事を共有", articleLink: "記事リンク", shareX: "Xで共有", shareEmail: "メールで共有" },
-  en: { readLater: "Read later", readLaterPageDeck: "Keep articles to read later on this device and find them all here.", noReadLater: "You have no articles to read later yet.", removeReadLater: "Remove from read later", readLaterAdd: "Read later", readLaterRemove: "Remove from read later", shareArticle: "Share this article", articleLink: "Article link", shareX: "Share on X", shareEmail: "Share by email" },
-  pt: { readLater: "Ler mais tarde", readLaterPageDeck: "Guarde neste dispositivo os artigos que deseja ler mais tarde.", noReadLater: "Ainda não há artigos para ler mais tarde.", removeReadLater: "Remover de ler mais tarde", readLaterAdd: "Ler mais tarde", readLaterRemove: "Remover de ler mais tarde", shareArticle: "Compartilhar este artigo", articleLink: "Link do artigo", shareX: "Compartilhar no X", shareEmail: "Compartilhar por e-mail" },
-  de: { readLater: "Später lesen", readLaterPageDeck: "Speichern Sie Artikel zum späteren Lesen auf diesem Gerät.", noReadLater: "Noch keine Artikel zum späteren Lesen.", removeReadLater: "Aus Später lesen entfernen", readLaterAdd: "Später lesen", readLaterRemove: "Aus Später lesen entfernen", shareArticle: "Artikel teilen", articleLink: "Artikellink", shareX: "Auf X teilen", shareEmail: "Per E-Mail teilen" },
-  "zh-CN": { readLater: "稍后阅读", readLaterPageDeck: "把想稍后阅读的文章保存在此设备上，并在这里统一查看。", noReadLater: "尚无稍后阅读的文章。", removeReadLater: "从稍后阅读中移除", readLaterAdd: "加入稍后阅读", readLaterRemove: "从稍后阅读中移除", shareArticle: "分享这篇文章", articleLink: "文章链接", shareX: "分享到X", shareEmail: "通过邮件分享" },
-  ar: { readLater: "للقراءة لاحقًا", readLaterPageDeck: "احفظ المقالات التي تريد قراءتها لاحقًا على هذا الجهاز.", noReadLater: "لا توجد مقالات للقراءة لاحقًا بعد.", removeReadLater: "إزالة من القراءة لاحقًا", readLaterAdd: "إضافة للقراءة لاحقًا", readLaterRemove: "إزالة من القراءة لاحقًا", shareArticle: "مشاركة هذا المقال", articleLink: "رابط المقال", shareX: "المشاركة على X", shareEmail: "المشاركة بالبريد" }
+  en: { readLater: "Read later", shareLine: "LINEで共有", shareFacebook: "Facebookで共有", copyLink: "リンクをコピー", linkCopied: "コピーしました", readLaterPageDeck: "Keep articles to read later on this device and find them all here.", noReadLater: "You have no articles to read later yet.", removeReadLater: "Remove from read later", readLaterAdd: "Read later", readLaterRemove: "Remove from read later", shareArticle: "Share this article", articleLink: "Article link", shareX: "Share on X", shareEmail: "Share by email" },
+  pt: { readLater: "Ler mais tarde", shareLine: "Share on LINE", shareFacebook: "Share on Facebook", copyLink: "Copy link", linkCopied: "Copied", readLaterPageDeck: "Guarde neste dispositivo os artigos que deseja ler mais tarde.", noReadLater: "Ainda não há artigos para ler mais tarde.", removeReadLater: "Remover de ler mais tarde", readLaterAdd: "Ler mais tarde", readLaterRemove: "Remover de ler mais tarde", shareArticle: "Compartilhar este artigo", articleLink: "Link do artigo", shareX: "Compartilhar no X", shareEmail: "Compartilhar por e-mail" },
+  de: { readLater: "Später lesen", shareLine: "Compartilhar no LINE", shareFacebook: "Compartilhar no Facebook", copyLink: "Copiar link", linkCopied: "Copiado", readLaterPageDeck: "Speichern Sie Artikel zum späteren Lesen auf diesem Gerät.", noReadLater: "Noch keine Artikel zum späteren Lesen.", removeReadLater: "Aus Später lesen entfernen", readLaterAdd: "Später lesen", readLaterRemove: "Aus Später lesen entfernen", shareArticle: "Artikel teilen", articleLink: "Artikellink", shareX: "Auf X teilen", shareEmail: "Per E-Mail teilen" },
+  "zh-CN": { readLater: "稍后阅读", shareLine: "Auf LINE teilen", shareFacebook: "Auf Facebook teilen", copyLink: "Link kopieren", linkCopied: "Kopiert", readLaterPageDeck: "把想稍后阅读的文章保存在此设备上，并在这里统一查看。", noReadLater: "尚无稍后阅读的文章。", removeReadLater: "从稍后阅读中移除", readLaterAdd: "加入稍后阅读", readLaterRemove: "从稍后阅读中移除", shareArticle: "分享这篇文章", articleLink: "文章链接", shareX: "分享到X", shareEmail: "通过邮件分享" },
+  ar: { readLater: "للقراءة لاحقًا", shareLine: "分享到LINE", shareFacebook: "分享到Facebook", copyLink: "复制链接", linkCopied: "已复制", readLaterPageDeck: "احفظ المقالات التي تريد قراءتها لاحقًا على هذا الجهاز.", noReadLater: "لا توجد مقالات للقراءة لاحقًا بعد.", removeReadLater: "إزالة من القراءة لاحقًا", readLaterAdd: "إضافة للقراءة لاحقًا", readLaterRemove: "إزالة من القراءة لاحقًا", shareArticle: "مشاركة هذا المقال", articleLink: "رابط المقال", shareX: "المشاركة على X", shareEmail: "المشاركة بالبريد" }
 };
 
 Object.entries(EXTRA_I18N).forEach(([language, messages]) => Object.assign(I18N[language], messages));
 
 const EDITION_I18N = {
-  ja: { otherEditionLabel: "kizi 非工学", otherEmptyTitle: "最初の記事を、準備中です。", otherEmptyDeck: "文化・経済・政治・理学の記事は、ここから配信します。", noPublishedArticles: "公開記事はまだありません。", otherEditionTitle: "工学以外の、4つの入口。" },
+  ja: { otherEditionLabel: "kizi 非工学", shareLine: "المشاركة على LINE", shareFacebook: "المشاركة على Facebook", copyLink: "نسخ الرابط", linkCopied: "تم النسخ", otherEmptyTitle: "最初の記事を、準備中です。", otherEmptyDeck: "文化・経済・政治・理学の記事は、ここから配信します。", noPublishedArticles: "公開記事はまだありません。", otherEditionTitle: "工学以外の、4つの入口。" },
   en: { otherEditionLabel: "kizi non-engineering", otherEmptyTitle: "The first article is on its way.", otherEmptyDeck: "Culture, economy, politics and science articles will be published here.", noPublishedArticles: "No articles have been published yet.", otherEditionTitle: "Four paths beyond engineering." },
   pt: { otherEditionLabel: "kizi não engenharia", otherEmptyTitle: "O primeiro artigo está sendo preparado.", otherEmptyDeck: "Artigos de cultura, economia, política e ciências serão publicados aqui.", noPublishedArticles: "Ainda não há artigos publicados.", otherEditionTitle: "Quatro entradas além da engenharia." },
   de: { otherEditionLabel: "kizi Nicht-Technik", otherEmptyTitle: "Der erste Artikel ist in Vorbereitung.", otherEmptyDeck: "Artikel zu Kultur, Wirtschaft, Politik und Naturwissenschaft erscheinen hier.", noPublishedArticles: "Noch wurden keine Artikel veröffentlicht.", otherEditionTitle: "Vier Zugänge jenseits der Technik." },
@@ -345,6 +345,26 @@ function favoriteButtonMarkup(article) {
   return `<button class="favorite-button" type="button" aria-pressed="false" data-favorite-toggle data-article-slug="${escapeAttribute(article.slug)}" data-article-url="${escapeAttribute(article.url)}" data-article-title="${escapeAttribute(article.title)}" data-article-date="${escapeAttribute(article.date)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg><span data-favorite-label>${t("favoriteAdd")}</span></button>`;
 }
 
+
+// SNS共有: リンクコピー(委譲。記事本文差し替え後も効く)
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-copy-link]");
+  if (!button) return;
+  const url = button.dataset.copyLink;
+  try {
+    if (navigator.share) { await navigator.share({ title: document.title, url }); return; }
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = url; document.body.append(area); area.select();
+    document.execCommand?.("copy"); area.remove();
+  }
+  const original = button.textContent;
+  button.textContent = t("linkCopied");
+  setTimeout(() => { button.textContent = original; }, 2000);
+});
+const copyLinkHandler = true;
+
 function ensureArticleEndActions() {
   const article = document.querySelector("[data-article-body]");
   const source = document.querySelector("[data-favorite-toggle]");
@@ -361,7 +381,10 @@ function ensureArticleEndActions() {
       <span>${t("shareArticle")}</span>
       <a href="${absoluteUrl}">${t("articleLink")}</a>
       <a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(absoluteUrl)}&text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener" aria-label="${t("shareX")}">X</a>
+      <a href="https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(absoluteUrl)}" target="_blank" rel="noopener" aria-label="${t("shareLine")}">LINE</a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(absoluteUrl)}" target="_blank" rel="noopener" aria-label="${t("shareFacebook")}">Facebook</a>
       <a href="mailto:?subject=${encodeURIComponent(shareText)}&body=${encodeURIComponent(absoluteUrl)}" aria-label="${t("shareEmail")}">Email</a>
+      <button type="button" class="share-copy" data-copy-link="${escapeAttribute(absoluteUrl)}">${t("copyLink")}</button>
     </div>
     ${favoriteButtonMarkup(articleData)}`;
   end.append(actions);

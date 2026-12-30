@@ -166,6 +166,30 @@ Publisher入力用front matterへAIが書くのは`title`、`subtitle`、`descri
 - `shelf-diagram` の `formula` / `readout` でも `$...$` が使えます。それ以外の図ラベルはプレーンテキストです。
 - 翻訳templateでも数式はそのまま（言語共通）入れます。
 
+### 6.3 SNS共有用メタデータ（OGP / Twitter Card）
+
+記事がSNS（X、LINE、Facebook等）で共有されたときのカード表示は、生成HTMLの `<head>` に静的に埋め込みます。クローラーはJavaScriptを実行しないため、言語切替時の動的更新（reader.jsが `og:title` / `og:description` / `og:locale` を表示言語に合わせる）とは別に、日本語の正本メタを必ず静的に入れます。
+
+必須メタ（`scripts/validate-articles.mjs` が完全性を検証し、欠落・不一致は公開前にエラー）:
+
+- `description`（front matterの `description`。全角70〜120字程度で、SNS表示にも使える要約にする）
+- canonical（`https://kizi.pages.dev/articles/<ID>`）
+- `og:type=article`、`og:site_name=kizi`、`og:locale=ja_JP`、`og:locale:alternate`（en_US / pt_BR / de_DE / zh_CN / ar_AR）
+- `og:title`（記事タイトル）、`og:description`（description）、`og:url`（canonicalと同一）
+- `og:image`（配信オリジンの絶対URL）、`og:image:type`、`og:image:width`、`og:image:height`、`og:image:alt`
+- `article:published_time`、`article:modified_time`、`article:author`、`article:section`（主ジャンル名）、`article:tag`（front matterの `tags`。無い場合はジャンル名）
+- `twitter:card=summary_large_image`、`twitter:title`、`twitter:description`、`twitter:image`（og:imageと同一）、`twitter:image:alt`
+
+OG画像の方式:
+
+- 記事専用OG画像は `website/assets/images/og/<記事ID>.jpg`（1200×630 JPEG）に置き、`og:image` は `https://kizi.pages.dev/assets/images/og/<記事ID>.jpg` とします。3リポジトリ（kizi / kizi-kougaku / kizi-other）に同じファイルを置きます。
+- 元画像は、記事の代表図（`kizi-figure` の `image`）があればそれを、無ければジャンル共通画像プールのトップ画像を使います。図の場合は全体が切れないよう白背景に収め、写真の場合は中央クロップで1200×630にします。JPEGにするのはLINE等のクローラーがWebPを扱えない場合があるためです。
+- 記事専用OG画像を用意していない記事は、ジャンル共通画像（WebP 1672×941）またはサイト共通の `og-default.jpg`（1200×630）を `og:image` にし、`og:image:type` / `width` / `height` を実画像に合わせます。
+- `og:image:alt` は画像の内容を一文で書きます（代表図の `alt` を短くしたものでよい）。
+- JSON-LD（NewsArticle）の `image` も `og:image` と同じURLにします。
+
+記事末尾の共有リンクはX / LINE / Facebook / メール / リンクコピー（対応端末ではWeb Share）です。共有URLはcanonicalを使います。
+
 ## 7. 投稿アプリが生成・更新するもの
 
 投稿アプリはMarkdownを読み、公開時に次を同じ処理で更新します。

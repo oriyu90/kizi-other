@@ -356,6 +356,7 @@ button { color: inherit; }
 .share-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: .8125rem; }
 .share-links > span { width: 100%; color: var(--muted); font-size: .75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .share-links a { color: var(--accent-ink); }
+.share-links .share-copy { padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; }
 
 .article-page .breadcrumbs { font-size: .875rem; }
 .article-page .eyebrow { font-size: .8125rem; }

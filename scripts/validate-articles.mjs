@@ -168,6 +168,48 @@ for (const article of manifest.articles) {
     for (const name of declaredAssets.keys()) {
       if (!imageFigures.some((figure) => figure.src === name)) errors.push(`${article.id}: index.jsonのfigures ${name} に対応する図が本文にありません`);
     }
+
+    // SNS共有用メタ(OGP / Twitter Card)の完全性。docs/article-format.md 6.3節。
+    const metaContent = (pattern) => pattern.exec(articleHtml)?.[1] ?? null;
+    const requiredSnsMeta = [
+      [/property="og:type" content="([^"]*)"/, "article"],
+      [/property="og:site_name" content="([^"]*)"/, "kizi"],
+      [/property="og:locale" content="([^"]*)"/, "ja_JP"],
+      [/property="og:title" content="([^"]+)"/, null],
+      [/property="og:description" content="([^"]+)"/, null],
+      [/property="og:url" content="([^"]*)"/, `${site.deliveryOrigin}/articles/${article.id}`],
+      [/property="og:image" content="([^"]+)"/, null],
+      [/property="og:image:type" content="image\/(jpeg|png|webp)"/, null],
+      [/property="og:image:width" content="(\d+)"/, null],
+      [/property="og:image:height" content="(\d+)"/, null],
+      [/property="og:image:alt" content="([^"]+)"/, null],
+      [/property="article:published_time" content="([^"]+)"/, null],
+      [/property="article:modified_time" content="([^"]+)"/, null],
+      [/property="article:section" content="([^"]+)"/, null],
+      [/name="twitter:card" content="([^"]*)"/, "summary_large_image"],
+      [/name="twitter:title" content="([^"]+)"/, null],
+      [/name="twitter:description" content="([^"]+)"/, null],
+      [/name="twitter:image" content="([^"]+)"/, null],
+      [/name="twitter:image:alt" content="([^"]+)"/, null],
+      [/name="description" content="([^"]+)"/, null],
+    ];
+    for (const [pattern, expected] of requiredSnsMeta) {
+      const value = metaContent(pattern);
+      if (!value) errors.push(`${article.id}: SNS共有用メタ ${pattern.source} がありません`);
+      else if (expected && value !== expected) errors.push(`${article.id}: SNS共有用メタ ${pattern.source} は ${expected} である必要があります`);
+    }
+    const ogImage = metaContent(/property="og:image" content="([^"]+)"/);
+    if (ogImage) {
+      if (!ogImage.startsWith(`${site.deliveryOrigin}/`)) {
+        errors.push(`${article.id}: og:imageは配信オリジンの絶対URLにしてください`);
+      } else {
+        const localPath = path.join(root, "website", ogImage.slice(site.deliveryOrigin.length + 1));
+        try { await access(localPath); }
+        catch { errors.push(`${article.id}: og:imageの実ファイルがありません: ${ogImage}`); }
+      }
+      const twitterImage = metaContent(/name="twitter:image" content="([^"]+)"/);
+      if (twitterImage && twitterImage !== ogImage) errors.push(`${article.id}: twitter:imageはog:imageと一致させてください`);
+    }
     for (const figure of figures) {
       if (!articleHtml.includes(`data-kizi-figure="${figure.type}"`) || !articleHtml.includes(`data-figure-id="${figure.id}"`)) {
         errors.push(`${article.id}: 生成HTMLに図 ${figure.id} (${figure.type}) がありません`);
