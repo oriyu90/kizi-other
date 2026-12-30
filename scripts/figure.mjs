@@ -12,6 +12,8 @@
 // Image figures reference a file in content/articles/<article-id>.assets/
 // and are delivered from R2 under /figure-assets/<sha256>.<ext>.
 
+import { renderMath } from "./math.mjs";
+
 export const FIGURE_TYPES = new Set([
   "image",
   "bars",
@@ -164,6 +166,17 @@ function specScript(spec) {
   return `<script type="application/json" class="kizi-figure-spec">${json}</script>`;
 }
 
+
+// Shelf formula text may contain $...$ LaTeX, rendered to MathML at build time.
+function renderFormulaText(text) {
+  return String(text).split(/(\$[^$]+\$)/g).map((part) => {
+    if (part.startsWith("$") && part.endsWith("$") && part.length > 2) {
+      return `<span class="kizi-math" role="math" aria-label="${escapeHtml(part.slice(1, -1))}">${renderMath(part.slice(1, -1), false)}</span>`;
+    }
+    return escapeHtml(part);
+  }).join("");
+}
+
 // Render one figure to static HTML. `assetUrl(name)` resolves image assets.
 export function renderFigure(spec, assetUrl) {
   const errors = validateFigureSpec(spec);
@@ -181,7 +194,7 @@ export function renderFigure(spec, assetUrl) {
     const rows = spec.items.map((item, index) => {
       const display = item.display || `${formatNumber(item.value)}${spec.unit ? ` ${spec.unit}` : ""}`;
       const cls = spec.highlight === index ? " kizi-bar-row-highlight" : "";
-      return `<div class="kizi-bar-row${cls}"><span class="kizi-bar-label">${escapeHtml(item.label)}</span><span class="kizi-bar-track"><span class="kizi-bar-fill" style="--kizi-bar-width:${barPercent(item.value, max, "linear").toFixed(1)}%"></span></span><span class="kizi-bar-value">${escapeHtml(display)}</span></div>`;
+      return `<div class="kizi-bar-row${cls}"><span class="kizi-bar-label">${escapeHtml(item.label)}</span><span class="kizi-bar-track"><span class="kizi-bar-fill" style="width:${barPercent(item.value, max, "linear").toFixed(1)}%"></span></span><span class="kizi-bar-value">${escapeHtml(display)}</span></div>`;
     }).join("");
     return figureShell(spec, `<div class="kizi-bars" role="img" aria-label="${escapeHtml(spec.title)}">${rows}</div>`);
   }
@@ -192,10 +205,10 @@ export function renderFigure(spec, assetUrl) {
     const max = Math.max(...spec.series.flatMap((series) => series.values));
     const rows = spec.series.map((series, index) => {
       const value = series.values[initial];
-      return `<div class="kizi-bar-row" data-series="${index}"><span class="kizi-bar-label">${escapeHtml(series.label)}</span><span class="kizi-bar-track"><span class="kizi-bar-fill" style="--kizi-bar-width:${barPercent(value, max, scale).toFixed(1)}%"></span></span><span class="kizi-bar-value">${formatNumber(value)}${spec.unit ? ` ${escapeHtml(spec.unit)}` : ""}</span></div>`;
+      return `<div class="kizi-bar-row" data-series="${index}"><span class="kizi-bar-label">${escapeHtml(series.label)}</span><span class="kizi-bar-track"><span class="kizi-bar-fill" style="width:${barPercent(value, max, scale).toFixed(1)}%"></span></span><span class="kizi-bar-value">${formatNumber(value)}${spec.unit ? ` ${escapeHtml(spec.unit)}` : ""}</span></div>`;
     }).join("");
     const pointText = `${spec.pointLabel ? `${escapeHtml(spec.pointLabel)}: ` : ""}${formatNumber(spec.points[initial])}`;
-    const inner = `<div class="kizi-slider-bars"><div class="kizi-slider-head"><output class="kizi-slider-output">${pointText}</output></div><input class="kizi-slider" type="range" min="0" max="${spec.points.length - 1}" step="1" value="${initial}" aria-label="${escapeHtml(spec.pointLabel || spec.title)}"><div class="kizi-bars">${rows}</div></div>${specScript(spec)}`;
+    const inner = `<div class="kizi-slider-bars"><div class="kizi-slider-head"><output class="kizi-slider-output">${pointText}</output></div><input class="kizi-slider" type="range" min="0" max="${spec.points.length - 1}" step="any" value="${initial}" aria-label="${escapeHtml(spec.pointLabel || spec.title)}"><div class="kizi-slider-ticks" aria-hidden="true">${spec.points.map((point) => `<span>${escapeHtml(point >= 1024 ? `${formatNumber(point / 1024)}k` : formatNumber(point))}</span>`).join("")}</div><div class="kizi-bars">${rows}</div></div>${specScript(spec)}`;
     return figureShell(spec, inner);
   }
 
@@ -214,7 +227,7 @@ export function renderFigure(spec, assetUrl) {
   if (spec.type === "shelf-diagram") {
     const items = spec.left.items.map((item, index) =>
       `<span class="kizi-shelf-item" style="--kizi-item-index:${index}">${escapeHtml(item)}</span>`).join("");
-    const inner = `<div class="kizi-shelf"><div class="kizi-shelf-panel"><p class="kizi-shelf-label">${escapeHtml(spec.left.label)}</p><div class="kizi-shelf-items">${items}<span class="kizi-shelf-more" aria-hidden="true">…</span></div>${spec.left.note ? `<p class="kizi-figure-note">${escapeHtml(spec.left.note)}</p>` : ""}</div><div class="kizi-shelf-panel"><p class="kizi-shelf-label">${escapeHtml(spec.right.label)}</p><p class="kizi-shelf-formula">${escapeHtml(spec.right.formula)}</p>${spec.right.readout ? `<p class="kizi-shelf-formula kizi-shelf-readout">${escapeHtml(spec.right.readout)}</p>` : ""}${spec.right.note ? `<p class="kizi-figure-note">${escapeHtml(spec.right.note)}</p>` : ""}</div></div>`;
+    const inner = `<div class="kizi-shelf"><div class="kizi-shelf-panel"><p class="kizi-shelf-label">${escapeHtml(spec.left.label)}</p><div class="kizi-shelf-items">${items}<span class="kizi-shelf-more" aria-hidden="true">…</span></div>${spec.left.note ? `<p class="kizi-figure-note">${escapeHtml(spec.left.note)}</p>` : ""}</div><div class="kizi-shelf-panel"><p class="kizi-shelf-label">${escapeHtml(spec.right.label)}</p><p class="kizi-shelf-formula">${renderFormulaText(spec.right.formula)}</p>${spec.right.readout ? `<p class="kizi-shelf-formula kizi-shelf-readout">${renderFormulaText(spec.right.readout)}</p>` : ""}${spec.right.note ? `<p class="kizi-figure-note">${escapeHtml(spec.right.note)}</p>` : ""}</div></div>`;
     return figureShell(spec, inner);
   }
 

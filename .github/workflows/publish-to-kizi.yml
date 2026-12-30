@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts
       - name: Validate source and generated files
         run: npm run check
       - name: Sync changed artifacts and commit catalog

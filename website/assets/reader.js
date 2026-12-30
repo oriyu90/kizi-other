@@ -259,7 +259,7 @@ function applyVisualSettings() {
   root.style.setProperty("--control-size", `${42 * readerSettings.controlScale * siteScale}px`);
   root.style.setProperty("--control-field-size", `${44 * readerSettings.controlScale * siteScale}px`);
   root.style.setProperty("--control-padding", `${16 * readerSettings.controlScale * siteScale}px`);
-  const articleBase = Math.min(22, Math.max(17, 16 + innerWidth * .0012)) * 0.96; // 標準本文サイズは旧標準（係数1.2）の0.8倍
+  const articleBase = Math.min(16, Math.max(15, 14.6 + innerWidth * .0008)); // 標準本文サイズ（100%基準）: スマホ約15px、デスクトップ1280px幅で約15.6px
   root.style.setProperty("--article-scale", `${articleBase * readerSettings.articleScale}px`);
   root.style.setProperty("--article-font-family", FONT_STACKS[readerSettings.articleFont] || FONT_STACKS.gothic);
   root.style.setProperty("--article-weight", readerSettings.articleBold ? "650" : "400");
@@ -709,8 +709,16 @@ initReader();
 
 /* kizi figure components (declarative specs, see docs/article-format.md) */
 (function initKiziFiguresModule() {
+  var reducedMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function formatNumber(value) {
     return Number.isInteger(value) ? value.toLocaleString("en-US") : String(value);
+  }
+  function formatValue(value, unit) {
+    if (unit === "MiB" && value >= 1024) {
+      var gib = value / 1024;
+      return (gib >= 10 ? String(Math.round(gib)) : gib.toFixed(1)) + " GiB";
+    }
+    return formatNumber(Math.round(value)) + (unit ? " " + unit : "");
   }
   function barPercent(value, max, scale) {
     if (scale === "log") {
@@ -725,19 +733,79 @@ initReader();
     if (!node) return null;
     try { return JSON.parse(node.textContent); } catch (error) { return null; }
   }
+  // 数値を目標値へ滑らかに数え上げる（即時ジャンプさせない）
+  function tweenNumber(element, target, render) {
+    if (!element) return;
+    if (reducedMotion || typeof element._kiziValue !== "number") {
+      element._kiziValue = target;
+      element.textContent = render(target);
+      return;
+    }
+    // 目標値へ指数スムージングで追随する。ドラッグ中も遅れず、離すと滑らかに収束する。
+    element._kiziTarget = target;
+    element._kiziRender = render;
+    if (element._kiziTween) return;
+    function step() {
+      var diff = element._kiziTarget - element._kiziValue;
+      if (Math.abs(diff) <= Math.max(0.5, Math.abs(element._kiziTarget) * 0.001)) {
+        element._kiziValue = element._kiziTarget;
+        element.textContent = element._kiziRender(element._kiziValue);
+        element._kiziTween = null;
+        return;
+      }
+      element._kiziValue += diff * 0.32;
+      element.textContent = element._kiziRender(element._kiziValue);
+      element._kiziTween = requestAnimationFrame(step);
+    }
+    element._kiziTween = requestAnimationFrame(step);
+  }
+  function interpolate(values, position, scale) {
+    var lower = Math.max(0, Math.min(values.length - 1, Math.floor(position)));
+    var upper = Math.min(values.length - 1, lower + 1);
+    var frac = position - lower;
+    if (frac === 0 || lower === upper) return values[lower];
+    if (scale === "log" && values[lower] > 0 && values[upper] > 0) {
+      return Math.exp(Math.log(values[lower]) + (Math.log(values[upper]) - Math.log(values[lower])) * frac);
+    }
+    return values[lower] + (values[upper] - values[lower]) * frac;
+  }
+  function tickLabel(value) {
+    if (value >= 1024) return formatNumber(value / 1024) + "k";
+    return formatNumber(value);
+  }
   function initSlider(figure, spec) {
     var slider = figure.querySelector(".kizi-slider");
     var output = figure.querySelector(".kizi-slider-output");
     var rows = figure.querySelectorAll(".kizi-bar-row");
     if (!slider || !output || !rows.length) return;
+    var scale = spec.scale || "log";
     var max = Math.max.apply(null, spec.series.flatMap(function (series) { return series.values; }));
+    // 離散7段階ではなく連続スライダーにする（ドラッグ中も滑らかに追随）
+    slider.step = "any";
+    if (!figure.querySelector(".kizi-slider-ticks")) {
+      var ticks = document.createElement("div");
+      ticks.className = "kizi-slider-ticks";
+      ticks.setAttribute("aria-hidden", "true");
+      spec.points.forEach(function (point) {
+        var tick = document.createElement("span");
+        tick.textContent = tickLabel(point);
+        ticks.appendChild(tick);
+      });
+      slider.parentNode.insertBefore(ticks, slider.nextSibling);
+    }
     function update() {
-      var index = Number(slider.value);
-      output.textContent = (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(spec.points[index]);
+      var position = Number(slider.value);
+      var point = interpolate(spec.points, position, scale);
+      tweenNumber(output, point, function (value) {
+        return (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(Math.round(value));
+      });
       rows.forEach(function (row, seriesIndex) {
-        var value = spec.series[seriesIndex].values[index];
-        row.querySelector(".kizi-bar-fill").style.setProperty("--kizi-bar-width", barPercent(value, max, spec.scale || "log").toFixed(1) + "%");
-        row.querySelector(".kizi-bar-value").textContent = formatNumber(value) + (spec.unit ? " " + spec.unit : "");
+        var value = interpolate(spec.series[seriesIndex].values, position, scale);
+        var fill = row.querySelector(".kizi-bar-fill");
+        fill.style.width = barPercent(value, max, scale).toFixed(2) + "%";
+        tweenNumber(row.querySelector(".kizi-bar-value"), value, function (v) {
+          return formatValue(v, spec.unit);
+        });
       });
     }
     slider.addEventListener("input", update);
@@ -750,39 +818,72 @@ initReader();
     var note = figure.querySelector(".kizi-figure-note");
     var slotsBox = figure.querySelector(".kizi-slots");
     if (!buttons.length || !slots.length) return;
-    function placeFrame(pair) {
+    function placeFrame(pair, instant) {
       if (!frame || !slotsBox) return;
       var first = slots[pair[0]];
       var last = slots[pair[1]];
       var box = slotsBox.getBoundingClientRect();
       var a = first.getBoundingClientRect();
       var b = last.getBoundingClientRect();
+      if (instant) frame.classList.add("kizi-pair-frame-instant");
       frame.style.width = (b.right - a.left + 12) + "px";
       frame.style.transform = "translate(" + (a.left - box.left - 6) + "px," + (a.top - box.top - 6) + "px)";
       frame.style.height = (a.height + 12) + "px";
       frame.style.opacity = "1";
+      if (instant) {
+        void frame.offsetWidth;
+        frame.classList.remove("kizi-pair-frame-instant");
+      }
     }
-    function select(index) {
+    function select(index, instant) {
       var state = spec.states[index];
       buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", i === index ? "true" : "false"); });
       slots.forEach(function (slot, i) {
         slot.classList.toggle("kizi-slot-in-pair", i >= state.pair[0] && i <= state.pair[1]);
       });
-      if (note) note.textContent = state.note || "";
-      placeFrame(state.pair);
-      requestAnimationFrame(function () { placeFrame(state.pair); });
+      if (note) {
+        note.textContent = state.note || "";
+        if (!instant && !reducedMotion) {
+          note.classList.remove("kizi-note-in");
+          void note.offsetWidth;
+          note.classList.add("kizi-note-in");
+        }
+      }
+      placeFrame(state.pair, instant);
+      if (instant) requestAnimationFrame(function () { placeFrame(state.pair, true); });
     }
     buttons.forEach(function (button, index) {
-      button.addEventListener("click", function () { select(index); });
+      button.addEventListener("click", function () { select(index, false); });
     });
     var current = 0;
     buttons.forEach(function (button, index) { if (button.getAttribute("aria-pressed") === "true") current = index; });
-    select(current);
+    select(current, true);
     addEventListener("resize", function () {
       var index = 0;
       buttons.forEach(function (button, i) { if (button.getAttribute("aria-pressed") === "true") index = i; });
-      placeFrame(spec.states[index].pair);
+      placeFrame(spec.states[index].pair, true);
     }, { passive: true });
+  }
+  // 登場アニメーションは図が画面に入ってから再生する（読み込み直後に画面外で終わらせない）
+  var observer = null;
+  function watchInView(figure) {
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      figure.classList.add("kizi-figure-inview");
+      return;
+    }
+    figure.classList.add("kizi-anim-wait");
+    if (!observer) {
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.remove("kizi-anim-wait");
+            entry.target.classList.add("kizi-figure-inview");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: "0px 0px -4% 0px" });
+    }
+    observer.observe(figure);
   }
   function initFigures(root) {
     (root || document).querySelectorAll("[data-kizi-figure]:not([data-kizi-figure-ready])").forEach(function (figure) {
@@ -801,9 +902,11 @@ initReader();
           link.appendChild(img);
         }
       }
-      if (!spec) return;
-      if (spec.type === "slider-bars") initSlider(figure, spec);
-      if (spec.type === "pair-toggle") initPairToggle(figure, spec);
+      if (spec) {
+        if (spec.type === "slider-bars") initSlider(figure, spec);
+        if (spec.type === "pair-toggle") initPairToggle(figure, spec);
+      }
+      watchInView(figure);
     });
   }
   function watch() {

@@ -1,6 +1,7 @@
 import { access, readdir, readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extractFigures, FIGURE_ASSET_EXTENSIONS as FIGURE_ASSET_CONTENT_TYPES, FIGURE_ASSET_MAX_BYTES, FIGURE_ASSETS_TOTAL_MAX_BYTES } from "./figure.mjs";
+import { validateMath } from "./math.mjs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -140,6 +141,7 @@ for (const article of manifest.articles) {
     // Declarative figure components (see docs/article-format.md).
     const { figures, errors: figureErrors } = extractFigures(body);
     for (const error of figureErrors) errors.push(`${article.id}: ${error}`);
+    for (const error of validateMath(body)) errors.push(`${article.id}: ${error}`);
     const declaredAssets = new Map((article.figures || []).map((figure) => [figure.name, figure]));
     const imageFigures = figures.filter((figure) => figure.type === "image");
     let assetTotal = 0;
