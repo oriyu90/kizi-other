@@ -13,8 +13,8 @@
 - AIが作成する記事は `content/articles/<YYYY.M.D.N>.md` に、1記事1Markdownファイルで保存する。
 - 記事IDは公開日と当日内の連番を結んだ `YYYY.M.D.N` とする。例: `2026.8.21.1`。
 - Markdownの必須メタデータ、本文構造、表記、出典、禁止事項は `docs/article-format.md` に従う。
-- `website/articles/<ID>.html` は投稿アプリがMarkdownから生成する公開成果物であり、生成後に本文を直接編集しない。
-- 本文の図・画像・アニメーションは `docs/article-format.md` 6.1節の宣言的 `kizi-figure` 記法だけを使う。任意のraw HTML・script・外部埋め込み・ホットリンクは禁止。画像アセットは `content/articles/<ID>.assets/` に置き、`index.json` の `figures` 宣言とhashを一致させる。トップ画像はジャンル別の共通画像プールから選ぶ。
+- `website/articles/<ID>.html` はMarkdownから生成する公開成果物であり、生成後に本文を直接編集しない。
+- 本文の図・画像・アニメーションは `docs/article-format.md` 7節の宣言的 `kizi-figure` 記法だけを使う。任意のraw HTML・script・外部埋め込み・ホットリンクは禁止。画像アセットは `content/articles/<ID>.assets/` に置き、`index.json` の `figures` 宣言とhashを一致させる。トップ画像はジャンル別の共通画像プールから選ぶ。
 
 ## Edition routing
 
@@ -33,7 +33,7 @@
 - 自動更新アプリは2つの記事リポジトリの最新 `main` を確認してから、記事IDとIssue番号を横断採番する。
 - 公開成果物は1回のGitコミットで原子的に更新する。R2では記事オブジェクトを先に保存し、版カタログを最後に切り替える。複数ファイルを1ファイルずつ `main` へ直接書き込まない。
 - GitHub Actionsの同期はGitHub OIDCを使い、Cloudflare API tokenやR2 access keyを記事リポジトリへ保存しない。
-- Publisherはpush後に`Publish to kizi` Check Run、`/api/publish-status`、統合記事URLの順に確認し、3つすべてが成功するまで公開完了にしない。
+- 公開担当はpush後に`Publish to kizi` Check Run、`/api/publish-status`、統合記事URLの順に確認し、3つすべてが成功するまで公開完了にしない。
 - 認証情報、APIトークン、AIの内部プロンプト、未公開の取材情報をリポジトリやブラウザへ保存しない。
 
 ## kizi Publisher continuity contract

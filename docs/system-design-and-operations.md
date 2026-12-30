@@ -1,8 +1,10 @@
 # kizi システム設計・リポジトリ・保守契約 v2
 
-最終更新: 2026-08-30
+最終更新: 2026-12-30（Publisherは残骸として従わない旨と記事形式の正本を明記）
 
 この文書は、kiziのサイト、記事リポジトリ、Cloudflare配信層、macOS・Android投稿アプリを同じ仕様で保つための共通契約です。`kizi`、`kizi-kougaku`、`kizi-other`の3リポジトリで同一内容を維持します。AI原稿の形式は`docs/article-format.md`、作業者向けの短い強制ルールは`AGENTS.md`を正とします。
+
+> **2026-12-30 ユーザー決定（優先）**: Publisher（macOS / Android投稿アプリ）は昔の残骸であり、今後のkizi運用ではPublisher互換を制約にしない。本書のPublisher節（10・10A・21等）は履歴として残す。記事形式の正本は `docs/article-format.md`、公開は「記事更新」フロー（直接反映・`npm run check`・push後のActions／publish-status／記事URL確認）を正とする。
 
 ## 1. v2で変わること
 
@@ -77,7 +79,7 @@ https://kizi.pages.dev
 
 ```text
 content/articles/<ID>.md               編集する正本
-website/articles/<ID>.html             Publisher生成物
+website/articles/<ID>.html             生成物（Markdownから生成）
 website/articles/index.json            版カタログの入力
 website/index.html                      記事版の検証・互換用生成物
 website/feed.xml                        記事版の検証・互換用生成物
