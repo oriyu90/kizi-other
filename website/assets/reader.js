@@ -127,6 +127,15 @@ const ACCENT_PALETTES = {
 let readerDb;
 let readerSettings;
 let originalArticleHtml = null;
+let appliedArticleLanguage = null;
+// 図ランタイムがDOM（初期化マーク・目盛り・登場待ちクラス等）を書き換える前に、
+// 原文HTMLを確保する。deferスクリプト実行時点では本文は未加工である。
+// 加工済みHTMLを再挿入すると、新ノードに初期化済みマークが残って
+// スライダーのイベントが付かず、画像が透明のままになる事故になる。
+try {
+  const pristineArticle = document.querySelector("[data-article-body]");
+  if (pristineArticle) originalArticleHtml = pristineArticle.innerHTML;
+} catch (error) { /* 本文が無いページでは何もしない */ }
 let translationRequest = 0;
 let readerFallback = { settings: null, favorites: {}, readLater: {} };
 
@@ -366,7 +375,12 @@ async function applyArticleLanguage() {
   article.setAttribute("aria-busy", "true");
   article.lang = readerSettings.language;
   if (readerSettings.language === "ja") {
-    article.innerHTML = originalArticleHtml;
+    // 初回（原文がそのまま表示されている）ときは本文を差し替えない。
+    // 差し替えると図ランタイムが付けたイベントリスナーが失われる。
+    if (appliedArticleLanguage !== null && appliedArticleLanguage !== "ja") {
+      article.innerHTML = originalArticleHtml;
+    }
+    appliedArticleLanguage = "ja";
     article.removeAttribute("aria-busy");
     return;
   }
@@ -376,9 +390,11 @@ async function applyArticleLanguage() {
     const html = template.innerHTML.trim();
     if (requestId !== translationRequest) return;
     article.innerHTML = html;
+    appliedArticleLanguage = readerSettings.language;
   } catch (error) {
     if (requestId !== translationRequest) return;
     article.innerHTML = `<p class="translation-status">${t("translationError")}</p>${originalArticleHtml}`;
+    appliedArticleLanguage = "ja";
     article.lang = "ja";
   } finally {
     if (requestId === translationRequest) article.removeAttribute("aria-busy");
@@ -796,19 +812,24 @@ initReader();
     function update() {
       var position = Number(slider.value);
       var point = interpolate(spec.points, position, scale);
-      tweenNumber(output, point, function (value) {
-        return (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(Math.round(value));
-      });
+      // 数値は指の動きに即時追随させる（補間アニメーションで遅らせない）。
+      output.textContent = (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(Math.round(point));
       rows.forEach(function (row, seriesIndex) {
         var value = interpolate(spec.series[seriesIndex].values, position, scale);
         var fill = row.querySelector(".kizi-bar-fill");
         fill.style.width = barPercent(value, max, scale).toFixed(2) + "%";
-        tweenNumber(row.querySelector(".kizi-bar-value"), value, function (v) {
-          return formatValue(v, spec.unit);
-        });
+        var valueNode = row.querySelector(".kizi-bar-value");
+        if (valueNode) valueNode.textContent = formatValue(value, spec.unit);
       });
     }
     slider.addEventListener("input", update);
+    // ドラッグ中は棒のtransitionを切って指に遅れず追随させる
+    function setActive(active) { figure.classList.toggle("kizi-slider-active", active); }
+    slider.addEventListener("pointerdown", function () { setActive(true); });
+    slider.addEventListener("touchstart", function () { setActive(true); }, { passive: true });
+    ["pointerup", "pointercancel", "touchend", "touchcancel", "change", "blur"].forEach(function (type) {
+      slider.addEventListener(type, function () { setActive(false); update(); });
+    });
     update();
   }
   function initPairToggle(figure, spec) {
@@ -872,6 +893,12 @@ initReader();
       return;
     }
     figure.classList.add("kizi-anim-wait");
+    // IntersectionObserverが何らかの理由で発火しなくても、内容が
+    // 透明・幅0のまま残らないよう安全弁で必ず表示する。
+    setTimeout(function () {
+      figure.classList.remove("kizi-anim-wait");
+      figure.classList.add("kizi-figure-inview");
+    }, 1600);
     if (!observer) {
       observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
@@ -885,8 +912,17 @@ initReader();
     }
     observer.observe(figure);
   }
+  var initializedFigures = typeof WeakSet === "function" ? new WeakSet() : null;
   function initFigures(root) {
-    (root || document).querySelectorAll("[data-kizi-figure]:not([data-kizi-figure-ready])").forEach(function (figure) {
+    (root || document).querySelectorAll("[data-kizi-figure]").forEach(function (figure) {
+      // 属性ではなく実ノードで初期化済みを判定する。本文HTMLの差し替えで
+      // 再挿入されたノードは属性を持っていても未初期化として扱う。
+      if (initializedFigures) {
+        if (initializedFigures.has(figure)) return;
+        initializedFigures.add(figure);
+      } else if (figure.hasAttribute("data-kizi-figure-ready")) {
+        return;
+      }
       figure.setAttribute("data-kizi-figure-ready", "");
       var spec = readSpec(figure);
       if (figure.dataset.kiziFigure === "image") {
@@ -913,7 +949,7 @@ initReader();
     initFigures(document);
     var body = document.querySelector("[data-article-body]");
     if (body && window.MutationObserver) {
-      new MutationObserver(function () { initFigures(body); }).observe(body, { childList: true });
+      new MutationObserver(function () { initFigures(body); }).observe(body, { childList: true, subtree: true });
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);

@@ -654,3 +654,12 @@ button { color: inherit; }
   .kizi-note-in { animation: none; }
   .kizi-figure-image { transition: none; }
 }
+
+/* 図アニメーション修正（2026-12-30）: ドラッグ追随・Safariスライダー・画像表示 */
+.kizi-slider-active .kizi-bar-fill { transition: none; }
+.kizi-slider { -webkit-appearance: none; appearance: none; background: transparent; }
+.kizi-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--paper-strong); }
+.kizi-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.kizi-slider::-moz-range-track { height: 6px; border-radius: 999px; background: var(--paper-strong); }
+.kizi-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 2px solid var(--paper); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.kizi-figure-image { display: block; }
