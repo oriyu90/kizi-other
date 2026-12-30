@@ -70,6 +70,18 @@ for (const article of catalog.articles) {
 const common = { edition, commit };
 const started = await post("begin", { ...common, catalog: { ...catalog, articles } });
 const requested = started.uploadIds || [];
+const requestedAssets = new Set(started.uploadAssetHashes || []);
+const assetPayloads = [];
+for (const article of catalog.articles) {
+  for (const figure of article.figures || []) {
+    if (!requestedAssets.has(figure.hash)) continue;
+    const bytes = await readFile(path.join(process.cwd(), "content/articles", `${article.id}.assets`, figure.name));
+    assetPayloads.push({ hash: figure.hash, ext: figure.ext, dataBase64: bytes.toString("base64") });
+  }
+}
+for (let offset = 0; offset < assetPayloads.length; offset += 4) {
+  await post("articles", { ...common, batch: 1000 + offset / 4, articles: [], assets: assetPayloads.slice(offset, offset + 4) });
+}
 const batchSize = 12;
 for (let offset = 0; offset < requested.length; offset += batchSize) {
   const ids = requested.slice(offset, offset + batchSize);

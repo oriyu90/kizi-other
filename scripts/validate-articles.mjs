@@ -1,4 +1,6 @@
-import { access, readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { extractFigures, FIGURE_ASSET_EXTENSIONS as FIGURE_ASSET_CONTENT_TYPES, FIGURE_ASSET_MAX_BYTES, FIGURE_ASSETS_TOTAL_MAX_BYTES } from "./figure.mjs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -52,7 +54,12 @@ if (directories.length) errors.push(`記事ディレクトリは禁止です: ${
 const contentEntries = await readdir(contentDirectory, { withFileTypes: true });
 const markdownFiles = contentEntries.filter((entry) => entry.isFile() && entry.name.endsWith(".md"));
 const contentDirectories = contentEntries.filter((entry) => entry.isDirectory());
-if (contentDirectories.length) errors.push(`Markdownの記事ディレクトリは禁止です: ${contentDirectories.map((entry) => entry.name).join(", ")}`);
+// Figure assets live in content/articles/<article-id>.assets/ only.
+for (const directory of contentDirectories) {
+  if (!/^\d{4}\.\d{1,2}\.\d{1,2}\.[1-9]\d*\.assets$/.test(directory.name)) {
+    errors.push(`Markdownの記事ディレクトリは禁止です: ${directory.name}`);
+  }
+}
 
 const seen = new Set();
 for (const article of manifest.articles) {
@@ -96,8 +103,10 @@ for (const article of manifest.articles) {
   }
 
   const articlePath = path.join(articlesDirectory, `${article.id}.html`);
+  let articleHtml = "";
   try {
     const html = await readFile(articlePath, "utf8");
+    articleHtml = html;
     if (!html.includes(`data-article-slug="${article.id}"`)) errors.push(`${article.id}: HTML内の記事IDが一致しません`);
     if (!html.includes(`${site.deliveryOrigin}/articles/${article.id}`)) errors.push(`${article.id}: canonical URLが統合配信先と一致しません`);
     if (!html.includes("data-favorite-toggle")) errors.push(`${article.id}: お気に入りボタンがありません`);
@@ -126,8 +135,42 @@ for (const article of manifest.articles) {
     if (!/^## 結論$/m.test(body)) errors.push(`${article.id}: 「## 結論」が必要です`);
     if (!/^## 出典$/m.test(body)) errors.push(`${article.id}: 「## 出典」が必要です`);
     if (/^#\s+/m.test(body)) errors.push(`${article.id}: 本文にH1は使用できません`);
-    if (/!\[[^\]]*\]\([^)]+\)/.test(body)) errors.push(`${article.id}: 本文画像は使用できません`);
+    if (/!\[[^\]]*\]\([^)]+\)/.test(body)) errors.push(`${article.id}: 本文画像はMarkdown画像記法ではなくkizi-figureで指定してください`);
     if (/```mermaid/i.test(body) || /<(?:script|iframe|img)\b/i.test(body)) errors.push(`${article.id}: ブラウザ依存の埋め込みは使用できません`);
+    // Declarative figure components (see docs/article-format.md).
+    const { figures, errors: figureErrors } = extractFigures(body);
+    for (const error of figureErrors) errors.push(`${article.id}: ${error}`);
+    const declaredAssets = new Map((article.figures || []).map((figure) => [figure.name, figure]));
+    const imageFigures = figures.filter((figure) => figure.type === "image");
+    let assetTotal = 0;
+    for (const figure of imageFigures) {
+      const declared = declaredAssets.get(figure.src);
+      if (!declared) { errors.push(`${article.id}: 図アセット ${figure.src} がindex.jsonのfiguresに宣言されていません`); continue; }
+      const ext = figure.src.split(".").pop();
+      if (declared.ext !== ext || declared.contentType !== FIGURE_ASSET_CONTENT_TYPES[ext]) errors.push(`${article.id}: 図アセット ${figure.src} の形式宣言が不正です`);
+      try {
+        const assetPath = path.join(contentDirectory, `${article.id}.assets`, figure.src);
+        const bytes = await readFile(assetPath);
+        const info = await stat(assetPath);
+        assetTotal += info.size;
+        if (info.size > FIGURE_ASSET_MAX_BYTES) errors.push(`${article.id}: 図アセット ${figure.src} が1MiBを超えています`);
+        if (declared.size !== info.size) errors.push(`${article.id}: 図アセット ${figure.src} のsize宣言が実ファイルと一致しません`);
+        const hash = createHash("sha256").update(bytes).digest("hex");
+        if (declared.hash !== hash) errors.push(`${article.id}: 図アセット ${figure.src} のhash宣言が実ファイルと一致しません`);
+        if (!articleHtml.includes(`/figure-assets/${hash}.${ext}`)) errors.push(`${article.id}: 生成HTMLに図アセット ${figure.src} の配信URLがありません`);
+      } catch {
+        errors.push(`${article.id}: 図アセットがありません: content/articles/${article.id}.assets/${figure.src}`);
+      }
+    }
+    if (assetTotal > FIGURE_ASSETS_TOTAL_MAX_BYTES) errors.push(`${article.id}: 図アセット合計が3MiBを超えています`);
+    for (const name of declaredAssets.keys()) {
+      if (!imageFigures.some((figure) => figure.src === name)) errors.push(`${article.id}: index.jsonのfigures ${name} に対応する図が本文にありません`);
+    }
+    for (const figure of figures) {
+      if (!articleHtml.includes(`data-kizi-figure="${figure.type}"`) || !articleHtml.includes(`data-figure-id="${figure.id}"`)) {
+        errors.push(`${article.id}: 生成HTMLに図 ${figure.id} (${figure.type}) がありません`);
+      }
+    }
   } catch {
     errors.push(`${article.id}: Markdown原稿がありません`);
   }

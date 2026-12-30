@@ -706,3 +706,100 @@ async function initReader() {
 }
 
 initReader();
+
+/* kizi figure components (declarative specs, see docs/article-format.md) */
+(function initKiziFiguresModule() {
+  function formatNumber(value) {
+    return Number.isInteger(value) ? value.toLocaleString("en-US") : String(value);
+  }
+  function barPercent(value, max, scale) {
+    if (scale === "log") {
+      var min = Math.log10(Math.max(1, max / 100000));
+      var pct = ((Math.log10(Math.max(value, 1)) - min) / (Math.log10(max) - min)) * 100;
+      return Math.max(2, Math.min(100, pct));
+    }
+    return Math.max(2, Math.min(100, (value / max) * 100));
+  }
+  function readSpec(figure) {
+    var node = figure.querySelector(".kizi-figure-spec");
+    if (!node) return null;
+    try { return JSON.parse(node.textContent); } catch (error) { return null; }
+  }
+  function initSlider(figure, spec) {
+    var slider = figure.querySelector(".kizi-slider");
+    var output = figure.querySelector(".kizi-slider-output");
+    var rows = figure.querySelectorAll(".kizi-bar-row");
+    if (!slider || !output || !rows.length) return;
+    var max = Math.max.apply(null, spec.series.flatMap(function (series) { return series.values; }));
+    function update() {
+      var index = Number(slider.value);
+      output.textContent = (spec.pointLabel ? spec.pointLabel + ": " : "") + formatNumber(spec.points[index]);
+      rows.forEach(function (row, seriesIndex) {
+        var value = spec.series[seriesIndex].values[index];
+        row.querySelector(".kizi-bar-fill").style.setProperty("--kizi-bar-width", barPercent(value, max, spec.scale || "log").toFixed(1) + "%");
+        row.querySelector(".kizi-bar-value").textContent = formatNumber(value) + (spec.unit ? " " + spec.unit : "");
+      });
+    }
+    slider.addEventListener("input", update);
+    update();
+  }
+  function initPairToggle(figure, spec) {
+    var buttons = figure.querySelectorAll(".kizi-toggle-button");
+    var slots = figure.querySelectorAll(".kizi-slot");
+    var frame = figure.querySelector(".kizi-pair-frame");
+    var note = figure.querySelector(".kizi-figure-note");
+    var slotsBox = figure.querySelector(".kizi-slots");
+    if (!buttons.length || !slots.length) return;
+    function placeFrame(pair) {
+      if (!frame || !slotsBox) return;
+      var first = slots[pair[0]];
+      var last = slots[pair[1]];
+      var box = slotsBox.getBoundingClientRect();
+      var a = first.getBoundingClientRect();
+      var b = last.getBoundingClientRect();
+      frame.style.width = (b.right - a.left + 12) + "px";
+      frame.style.transform = "translate(" + (a.left - box.left - 6) + "px," + (a.top - box.top - 6) + "px)";
+      frame.style.height = (a.height + 12) + "px";
+      frame.style.opacity = "1";
+    }
+    function select(index) {
+      var state = spec.states[index];
+      buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", i === index ? "true" : "false"); });
+      slots.forEach(function (slot, i) {
+        slot.classList.toggle("kizi-slot-in-pair", i >= state.pair[0] && i <= state.pair[1]);
+      });
+      if (note) note.textContent = state.note || "";
+      placeFrame(state.pair);
+      requestAnimationFrame(function () { placeFrame(state.pair); });
+    }
+    buttons.forEach(function (button, index) {
+      button.addEventListener("click", function () { select(index); });
+    });
+    var current = 0;
+    buttons.forEach(function (button, index) { if (button.getAttribute("aria-pressed") === "true") current = index; });
+    select(current);
+    addEventListener("resize", function () {
+      var index = 0;
+      buttons.forEach(function (button, i) { if (button.getAttribute("aria-pressed") === "true") index = i; });
+      placeFrame(spec.states[index].pair);
+    }, { passive: true });
+  }
+  function initFigures(root) {
+    (root || document).querySelectorAll("[data-kizi-figure]:not([data-kizi-figure-ready])").forEach(function (figure) {
+      figure.setAttribute("data-kizi-figure-ready", "");
+      var spec = readSpec(figure);
+      if (!spec) return;
+      if (spec.type === "slider-bars") initSlider(figure, spec);
+      if (spec.type === "pair-toggle") initPairToggle(figure, spec);
+    });
+  }
+  function watch() {
+    initFigures(document);
+    var body = document.querySelector("[data-article-body]");
+    if (body && window.MutationObserver) {
+      new MutationObserver(function () { initFigures(body); }).observe(body, { childList: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+  else watch();
+})();

@@ -34,17 +34,19 @@ kizi Publisher
 GitHub Actions: Publish to kizi
     ├─ npm run check
     ├─ GitHub OIDC tokenを取得
-    ├─ 変更されたHTMLだけをkizi同期APIへ送る
+    ├─ 変更されたHTMLと不足する図アセットだけをkizi同期APIへ送る
     └─ 版カタログを最後に確定
              ↓
 Cloudflare R2: kizi-articles
     ├─ articles/<SHA-256>.html
+    ├─ assets/<SHA-256>.<ext>（図アセット）
     ├─ catalogs/engineering.json
     ├─ catalogs/other.json
     └─ status/<edition>/<commit>.json
              ↓ R2 binding: ARTICLES
 kizi Pages Functions
     ├─ /articles/<ID>
+    ├─ /figure-assets/<SHA-256>.<ext>
     ├─ /api/catalog
     ├─ /api/publish-status
     ├─ /feed.xml
@@ -198,9 +200,9 @@ Cloudflare API token、R2 access key、共有HMAC secretをGitHubへ保存しま
 
 同期は次の3段階です。
 
-1. `POST /api/sync/begin`: 版、commit、全カタログ、各HTMLのSHA-256を送る。現在の確定カタログと比較し、変更・追加されたIDだけを返す。
-2. `POST /api/sync/articles`: 指定されたIDのHTMLを最大12件ずつ送る。サーバーがSHA-256を再計算し、一致したオブジェクトだけ保存する。
-3. `POST /api/sync/finalize`: 全receipt、他版とのID非重複を確認し、版カタログとstatusを確定する。
+1. `POST /api/sync/begin`: 版、commit、全カタログ、各HTMLのSHA-256を送る。現在の確定カタログと比較し、変更・追加されたIDと、R2に無い図アセットのhash（`uploadAssetHashes`）を返す。カタログの記事エントリは任意で `figures: [{name, hash, ext, size, contentType}]` を宣言できる（1ファイル1 MiB、合計3 MiB、webp/png/jpg/jpeg/svgのみ）。
+2. `POST /api/sync/articles`: 指定されたIDのHTMLを最大12件ずつ送る。図アセットは `assets: [{hash, ext, dataBase64}]` で送り、サーバーが宣言との一致・サイズ・SHA-256を検証して `assets/<hash>.<ext>` へ保存する。
+3. `POST /api/sync/finalize`: 全receipt、宣言された図アセットのR2存在、他版とのID非重複を確認し、版カタログとstatusを確定する。
 
 再試行は冪等です。同じcommitと同じbatchを再送しても同じcontent-addressed keyとreceiptへ上書きされます。`begin`後に失敗した場合、読者向けカタログは変わりません。
 
@@ -210,6 +212,7 @@ Actionは同期前に`git ls-remote origin refs/heads/main`を実行し、`GITHU
 
 | API | 用途 | キャッシュ |
 | --- | --- | --- |
+| `GET /figure-assets/<SHA-256>.<ext>` | R2の図アセットをimmutableで返す。SVGはsandbox CSP付き |
 | `GET /articles/<ID>` | 2カタログからIDを解決しR2記事HTMLを返す | 短いbrowser cacheとstale許容 |
 | `GET /api/catalog` | 2版を重複確認して日付・order降順に統合 | 60秒 |
 | `GET /api/publish-status?edition=&commit=` | Publisherの公開完了確認 | `no-store` |
@@ -410,7 +413,7 @@ npm run check
 node --check scripts/sync-delivery.mjs
 ```
 
-検証器はMarkdownとHTMLの1対1、記事ID、版ルール、翻訳、5ジャンル×4画像に加え、canonicalが`deliveryOrigin`であることを確認します。
+検証器はMarkdownとHTMLの1対1、記事ID、版ルール、翻訳、5ジャンル×4画像、図仕様（`kizi-figure`）と図アセット宣言・実ファイルhash・生成HTML内配信URLの一致に加え、canonicalが`deliveryOrigin`であることを確認します。
 
 ## 18. 障害対応
 

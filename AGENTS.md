@@ -12,7 +12,7 @@
 - 記事IDは公開日と当日内の連番を結んだ `YYYY.M.D.N` とする。例: `2026.8.21.1`。
 - Markdownの必須メタデータ、本文構造、表記、出典、禁止事項は `docs/article-format.md` に従う。
 - `website/articles/<ID>.html` は投稿アプリがMarkdownから生成する公開成果物であり、生成後に本文を直接編集しない。
-- 本文内へ画像を挿入しない。トップ画像はジャンル別の共通画像プールから選ぶ。
+- 本文の図・画像・アニメーションは `docs/article-format.md` 6.1節の宣言的 `kizi-figure` 記法だけを使う。任意のraw HTML・script・外部埋め込み・ホットリンクは禁止。画像アセットは `content/articles/<ID>.assets/` に置き、`index.json` の `figures` 宣言とhashを一致させる。トップ画像はジャンル別の共通画像プールから選ぶ。
 
 ## Edition routing
 

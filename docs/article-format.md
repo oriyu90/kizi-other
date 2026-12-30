@@ -87,7 +87,7 @@ Publisher入力用front matterへAIが書くのは`title`、`subtitle`、`descri
 - 本文は必ず `## 要点` から始め、3〜5項目の箇条書きにする。
 - 本論は内容を表す `##` 見出しで分け、必要な場合だけ `###`、`####` を順番に使う。
 - 最後の本論見出しを `## 結論`、末尾を `## 出典` とする。
-- 段落、順序なし／順序付きリスト、引用、表、強調、リンク、インラインコード、コードブロックを使用できる。
+- 段落、順序なし／順序付きリスト、引用、表、強調、リンク、インラインコード、コードブロックを使用できる。図・画像・アニメーションは6.1節の `kizi-figure` 記法で載せられる。
 - 表は列を増やしすぎず、スマートフォンでも意味が伝わる見出しにする。
 - 本文中のリンク文字列は「こちら」ではなく、リンク先の内容が分かる名称にする。
 
@@ -105,13 +105,55 @@ Publisher入力用front matterへAIが書くのは`title`、`subtitle`、`descri
 
 ## 6. 禁止するMarkdown
 
-- `![代替テキスト](画像URL)` を含む本文画像
+- `![代替テキスト](画像URL)` のMarkdown画像記法（画像は6.1節の `kizi-figure` の `image` タイプで指定する）
 - raw HTML、`iframe`、`script`、外部埋め込み
-- Mermaidなど、実行時JavaScriptを必要とする独自記法
+- Mermaidなど、実行時JavaScriptを必要とする独自記法（`kizi-figure` は検証済みの宣言的仕様だけを許可する）
+- 外部URLの画像・ホットリンク
 - H1の重複、見出しレベルの飛び越し、空の見出し
 - front matter外の管理用メモ、AIの作業説明、読者向けでないプロンプト
 
-図が必要な情報は、原則として表、リスト、通常の文章へ変換します。サイトの画像は記事本文には置かず、ジャンル別の共通トップ画像だけを使います。
+トップ画像は従来どおりジャンル別の共通プールから選びます。本文の図・画像・アニメーションは次節の記法だけを使います。
+## 6.1 図・画像・アニメーション（kizi-figure）
+
+2026-12-30のルール変更で、本文に図・画像・アニメーションを載せられるようになりました。ただし任意のraw HTML・`script`・外部埋め込みは引き続き禁止です。図は宣言的なJSON仕様を `kizi-figure` フェンスで書きます。仕様は `scripts/figure.mjs` が検証し、静的HTMLへ変換します。動きは共通ランタイム（`website/assets/reader.js`）と共通CSS（`website/assets/styles.css`）だけが担い、記事ごとのJavaScriptは持ち込めません。
+
+````markdown
+```kizi-figure
+{"type":"bars","id":"addition-accuracy","title":"足し算33〜48桁の平均精度","caption":"teacher-forced精度。出典は本文の出典一覧。","unit":"%","highlight":5,"items":[{"label":"Transformer","value":65.8},{"label":"Falcon-3A.3","value":87.2}]}
+```
+````
+
+許可する図タイプは次の6つです。新しいタイプが要るときは、仕様・検証・描画・ランタイム・CSS・本文書を同じ変更で追加します。
+
+| type | 用途 | 主なフィールド |
+| --- | --- | --- |
+| `image` | 静的画像（概要図・写真・スクリーンショット） | `src`（アセット名）、`alt`（必須）、`width`、`height` |
+| `bars` | 棒グラフ | `items[{label,value,display?}]`、`unit`、`max`、`highlight` |
+| `slider-bars` | スライダーで点を切り替える棒グラフ（棒がアニメーションする） | `points`、`series[{label,values}]`、`scale`（`log`/`linear`）、`unit`、`pointLabel`、`initial` |
+| `pair-toggle` | 状態を切り替える対比図（枠がアニメーションで移動する） | `slots[{label,sub?}]`、`states[{label,pair:[開始,終了],note?}]` |
+| `shelf-diagram` | 2パネルの模式図（項目が順に現れる） | `left{label,items,note?}`、`right{label,formula,readout?,note?}` |
+| `layers` | 層の積み重ね図 | `total`、`every`、`fullLabel`、`linearLabel` |
+
+共通ルール:
+
+- 全図に `id`（記事内で一意な小文字slug）、`title`、`caption` が必須です。ラベル類はプレーンテキストのみで、HTMLは書けません。
+- 図の数値・主張は本文と出典で裏付けます。図だけにしか無い事実を作りません。重要な数値は表や本文にも残し、JavaScript無効・RSS・翻訳でも情報が失われないようにします。
+- アニメーションは `prefers-reduced-motion` で止まります。操作部品（スライダー・ボタン）はキーボードで操作でき、タップ領域は44px以上です。
+- 1記事の図は最大12点です。
+
+### 画像アセット
+
+- 画像ファイルは `content/articles/<記事ID>.assets/<名前>` に置きます。名前は小文字slug＋拡張子（`webp` / `png` / `jpg` / `jpeg` / `svg`）だけです。
+- 1ファイル最大1 MiB、1記事合計最大3 MiBです。外部URLの画像は使えません（ホットリンク禁止）。
+- `website/articles/index.json` の記事エントリへ `figures: [{name, hash, ext, size, contentType}]` を宣言します。`hash` はファイルのSHA-256で、`npm run check` が実ファイルと生成HTML内の配信URL `/figure-assets/<hash>.<ext>` を照合します。
+- 配信はR2の `assets/<hash>.<ext>` から `GET /figure-assets/<hash>.<ext>` で行い、immutableキャッシュです。SVGは直接開いてもスクリプトが動かないよう `Content-Security-Policy: default-src 'none'; sandbox` を付けます。
+- 画像の出典・権利を確認し、キャプションか出典一覧に明記します。`alt` は画像の内容を具体的に書きます。
+
+### 翻訳とPublisherの扱い
+
+- 翻訳templateにも同じ図を入れ、ラベル・タイトル・キャプションを翻訳します。数値と `id`・`type`・`src` は変えません。画像アセットは言語共通で1つだけ配信します。
+- Android Publisherの生成（`scripts/android-publisher-runner.mjs`）は画像以外の図タイプを描画できます。画像図はアセットファイルを運べないため現行Android Publisherでは失敗し、「記事更新」フロー（直接反映）で扱います。macOS Publisherも図仕様に未対応のため、図入り原稿はPublisherへ貼らず記事更新フローで公開します。Publisher対応時は仕様検証と翻訳時のJSON保持を実装してから解禁します。
+
 
 ## 7. 投稿アプリが生成・更新するもの
 
@@ -156,6 +198,6 @@ Publisher入力用front matterへAIが書くのは`title`、`subtitle`、`descri
 - `categories` と `heroPool` は許可値か。
 - 要点は本文の答えを3〜5項目で要約しているか。
 - 結論と出典があるか。
-- 本文画像、raw HTML、架空の出典がないか。
+- 図は `kizi-figure` 記法か。画像アセットの宣言（hash・size）と実ファイル、生成HTMLの配信URLが一致するか。`alt` とキャプションがあるか。raw HTML、架空の出典がないか。
 - 工学／非工学の両方へ重複していないか。
 - `npm run check` が成功するか。
