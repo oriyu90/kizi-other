@@ -669,3 +669,58 @@ button { color: inherit; }
 .kizi-figure { color: var(--ink); }
 .kizi-figure-title, .kizi-shelf-label { color: var(--ink) !important; opacity: 1 !important; }
 .kizi-figure-caption, .kizi-figure-note { color: color-mix(in srgb, var(--ink) 78%, var(--panel)); }
+
+/* 図の中央寄せ・PC本文カラム配置（2026-12-30）
+   - スマホ: 負マージンで画面端まで広げる図・表・コードが max-width:100% に
+     抑えられて左へ寄っていた（幅=本文幅のまま左へ20pxずれる）ため解除する。
+   - PC: 目次（aside）を本文カラムの外側ガターへ置き、本文と図を画面中央に置く。 */
+:root {
+  --article-measure: clamp(720px, 56vw, 860px);
+  --aside-width: clamp(200px, 14vw, 280px);
+}
+.article-hero {
+  max-width: min(calc(var(--article-measure) + 2 * var(--side)), 100%);
+  margin-inline: auto;
+}
+.article-layout { position: relative; }
+@media (min-width: 1181px) {
+  .article-layout {
+    grid-template-columns: minmax(0, var(--article-measure));
+    justify-content: center;
+  }
+  .article-aside {
+    position: absolute;
+    top: clamp(72px, 10vw, 140px);
+    left: var(--side);
+    width: min(var(--aside-width), calc((100% - var(--article-measure)) / 2 - var(--side) - 24px));
+  }
+  [dir="rtl"] .article-aside { left: auto; right: var(--side); }
+}
+@media (max-width: 1180px) {
+  .article-layout { grid-template-columns: minmax(0, min(800px, 100%)); justify-content: center; }
+  .article-hero { max-width: min(calc(800px + 2 * var(--side)), 100%); }
+}
+.kizi-figure, .table-wrap, .article-body pre, .chart, .lead-box {
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.kizi-figure > *, .kizi-bars, .kizi-shelf, .kizi-slots, .kizi-layers { width: 100%; max-width: 100%; }
+.kizi-figure-image, .kizi-figure-image-link { margin-inline: auto; }
+.kizi-figure-title, .kizi-figure-caption, .kizi-figure-note { text-align: left; }
+[dir="rtl"] .kizi-figure-title, [dir="rtl"] .kizi-figure-caption, [dir="rtl"] .kizi-figure-note { text-align: right; }
+.kizi-bar-row { grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) minmax(64px, auto); }
+.kizi-math-display { margin-inline: auto; }
+@media (max-width: 680px) {
+  .kizi-figure, .table-wrap, .article-body pre {
+    max-width: none;
+    margin-inline: calc(-1 * max(20px, env(safe-area-inset-left))) calc(-1 * max(20px, env(safe-area-inset-right)));
+  }
+  .kizi-bar-row { grid-template-columns: minmax(72px, 112px) minmax(0, 1fr) minmax(52px, auto); }
+}
+@media (max-width: 360px) {
+  .kizi-figure, .table-wrap, .article-body pre {
+    margin-inline: calc(-1 * max(16px, env(safe-area-inset-left))) calc(-1 * max(16px, env(safe-area-inset-right)));
+  }
+  .kizi-bar-row { grid-template-columns: minmax(64px, 96px) minmax(0, 1fr) minmax(48px, auto); }
+}
