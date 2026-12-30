@@ -259,7 +259,7 @@ function applyVisualSettings() {
   root.style.setProperty("--control-size", `${42 * readerSettings.controlScale * siteScale}px`);
   root.style.setProperty("--control-field-size", `${44 * readerSettings.controlScale * siteScale}px`);
   root.style.setProperty("--control-padding", `${16 * readerSettings.controlScale * siteScale}px`);
-  const articleBase = Math.min(22, Math.max(17, 16 + innerWidth * .0012)) * 1.2;
+  const articleBase = Math.min(22, Math.max(17, 16 + innerWidth * .0012)) * 0.96; // 標準本文サイズは旧標準（係数1.2）の0.8倍
   root.style.setProperty("--article-scale", `${articleBase * readerSettings.articleScale}px`);
   root.style.setProperty("--article-font-family", FONT_STACKS[readerSettings.articleFont] || FONT_STACKS.gothic);
   root.style.setProperty("--article-weight", readerSettings.articleBold ? "650" : "400");
@@ -788,6 +788,19 @@ initReader();
     (root || document).querySelectorAll("[data-kizi-figure]:not([data-kizi-figure-ready])").forEach(function (figure) {
       figure.setAttribute("data-kizi-figure-ready", "");
       var spec = readSpec(figure);
+      if (figure.dataset.kiziFigure === "image") {
+        var img = figure.querySelector(".kizi-figure-image");
+        if (img && img.parentNode && !img.parentNode.classList.contains("kizi-figure-image-link")) {
+          var link = document.createElement("a");
+          link.className = "kizi-figure-image-link";
+          link.href = img.currentSrc || img.src;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.setAttribute("aria-label", (img.alt || "図") + "（タップで拡大表示）");
+          img.parentNode.insertBefore(link, img);
+          link.appendChild(img);
+        }
+      }
       if (!spec) return;
       if (spec.type === "slider-bars") initSlider(figure, spec);
       if (spec.type === "pair-toggle") initPairToggle(figure, spec);

@@ -1,5 +1,7 @@
 # kizi common rules
 
+> **2026-12-30 ユーザー決定（優先）**: Publisher（macOS / Android投稿アプリ）は昔の残骸であり、今後のkizi運用ではPublisher互換を制約にしない。下記のPublisher continuity contract節は履歴として残すが、新規実装・記事更新・UI変更の判断では従わない。Publisher自体の削除は指示されていないため行わない。公開は「記事更新」フロー（リポジトリ直接反映、`npm run check`、push後のActions・publish-status・記事URL確認）を正とする。
+
 ## Read first
 
 - 記事・投稿アプリ・公開処理を変更する前に `docs/article-format.md` と `docs/system-design-and-operations.md` を読む。
