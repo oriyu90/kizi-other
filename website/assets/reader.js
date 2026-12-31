@@ -1019,3 +1019,150 @@ initReader();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
   else watch();
 })();
+
+/* kizi scene components (GPT MD style declarative blocks, see docs/article-format.md) */
+(function initKiziScenesModule() {
+  // State is shared by variable name across every scene in one article
+  // body (same-name, same-type controls share state; the first control
+  // initializes it), matching the GPT MD Scene model. No expression
+  // evaluation: data-text / data-bind-* only substitute {{variable}}.
+  var scopes = typeof WeakMap === "function" ? new WeakMap() : null;
+  function scopeOf(element) {
+    return (element.closest && element.closest("[data-article-body]")) || document.body;
+  }
+  function readControl(control) {
+    var type = control.type || control.tagName.toLowerCase();
+    if (type === "checkbox") return Boolean(control.checked);
+    if (type === "range" || type === "number") {
+      var value = Number(control.value);
+      return isFinite(value) ? value : 0;
+    }
+    return control.value;
+  }
+  function writeControl(control, value) {
+    var type = control.type || control.tagName.toLowerCase();
+    if (type === "checkbox") { control.checked = Boolean(value); return; }
+    if (String(control.value) !== String(value)) control.value = value;
+  }
+  function formatValue(value) {
+    if (value === undefined || value === null) return "";
+    if (typeof value === "boolean") return value ? "true" : "false";
+    return String(value);
+  }
+  function interpolate(template, state) {
+    return template.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, function (_, name) {
+      return formatValue(state[name]);
+    });
+  }
+  function lissajousPoints(group, state) {
+    var svg = group.closest("svg");
+    var viewBox = (svg && svg.getAttribute("viewBox") || "0 0 320 240").trim().split(/[\s,]+/).map(Number);
+    var cx = viewBox[0] + viewBox[2] / 2;
+    var cy = viewBox[1] + viewBox[3] / 2;
+    var ax = viewBox[2] * 0.42;
+    var ay = viewBox[3] * 0.42;
+    var frequency = Math.min(20, Math.max(1, Number(state[group.getAttribute("data-frequency")]) || 3));
+    var phase = (Number(state[group.getAttribute("data-phase")]) || 0) * Math.PI / 180;
+    var density = Math.min(60, Math.max(1, Number(state[group.getAttribute("data-density")]) || 12));
+    var steps = Math.round(density) * 12;
+    var points = [];
+    for (var i = 0; i <= steps; i += 1) {
+      var t = (i / steps) * Math.PI * 2;
+      points.push((cx + ax * Math.sin(frequency * t + phase)).toFixed(1) + "," + (cy + ay * Math.sin(t)).toFixed(1));
+    }
+    return points.join(" ");
+  }
+  function ensureState(scope) {
+    var record = scopes ? scopes.get(scope) : scope._kiziSceneState;
+    if (record) return record;
+    record = { state: {}, initial: {} };
+    scope.querySelectorAll("[data-kizi-scene] [data-var]").forEach(function (control) {
+      var name = control.getAttribute("data-var");
+      if (!(name in record.state)) {
+        record.state[name] = readControl(control);
+        record.initial[name] = record.state[name];
+      }
+    });
+    if (scopes) scopes.set(scope, record); else scope._kiziSceneState = record;
+    return record;
+  }
+  function applyState(scope) {
+    var record = ensureState(scope);
+    var state = record.state;
+    scope.querySelectorAll("[data-kizi-scene] [data-var]").forEach(function (control) {
+      var name = control.getAttribute("data-var");
+      if (name in state) writeControl(control, state[name]);
+    });
+    scope.querySelectorAll("[data-kizi-scene] [data-text]").forEach(function (element) {
+      element.textContent = interpolate(element.getAttribute("data-text"), state);
+    });
+    scope.querySelectorAll("[data-kizi-scene] *").forEach(function (element) {
+      if (!element.attributes) return;
+      Array.prototype.forEach.call(element.attributes, function (attr) {
+        if (attr.name.indexOf("data-bind-") === 0) {
+          element.setAttribute(attr.name.slice("data-bind-".length), interpolate(attr.value, state));
+        }
+      });
+      if (element.hasAttribute && element.hasAttribute("data-show")) {
+        var spec = element.getAttribute("data-show");
+        var negated = spec.charAt(0) === "!";
+        var value = state[negated ? spec.slice(1) : spec];
+        element.hidden = negated ? Boolean(value) : !value;
+      }
+      if (element.getAttribute && element.getAttribute("data-plot") === "lissajous") {
+        var line = element.querySelector(".kizi-scene-plot-line");
+        if (line) line.setAttribute("points", lissajousPoints(element, state));
+      }
+    });
+  }
+  var seenScenes = typeof WeakSet === "function" ? new WeakSet() : null;
+  function initScenes(root) {
+    var scope = root && root.querySelector && root.querySelector("[data-kizi-scene]")
+      ? (root.hasAttribute && root.hasAttribute("data-article-body") ? root : scopeOf(root.querySelector("[data-kizi-scene]")))
+      : document.querySelector("[data-article-body]");
+    if (!scope) return;
+    var scenes = scope.querySelectorAll("[data-kizi-scene]");
+    if (!scenes.length) return;
+    // applyState itself mutates the DOM; only re-apply for scene nodes
+    // that are new (e.g. after a language swap), never in a loop.
+    var fresh = false;
+    scenes.forEach(function (scene) {
+      if (!seenScenes || !seenScenes.has(scene)) { fresh = true; if (seenScenes) seenScenes.add(scene); }
+    });
+    if (!fresh) return;
+    try { applyState(scope); } catch (error) { /* 静的表示のまま */ }
+  }
+  // Event delegation, like the figure slider: works even when the article
+  // body was swapped for a translation or initialization was missed.
+  function delegatedScene(event) {
+    var target = event.target;
+    if (!target || !target.closest || !target.closest("[data-kizi-scene]")) return;
+    var scope = scopeOf(target);
+    try {
+      var reset = target.closest("[data-reset]");
+      if (reset && event.type === "click") {
+        var record = ensureState(scope);
+        Object.keys(record.initial).forEach(function (name) { record.state[name] = record.initial[name]; });
+        applyState(scope);
+        return;
+      }
+      var control = target.closest("[data-var]");
+      if (!control) return;
+      var state = ensureState(scope).state;
+      state[control.getAttribute("data-var")] = readControl(control);
+      applyState(scope);
+    } catch (error) { /* 表示は静的値のまま */ }
+  }
+  ["input", "change", "click"].forEach(function (type) {
+    document.addEventListener(type, delegatedScene, { passive: true, capture: true });
+  });
+  function watch() {
+    var body = document.querySelector("[data-article-body]");
+    if (body && window.MutationObserver) {
+      new MutationObserver(function () { initScenes(body); }).observe(body, { childList: true, subtree: true });
+    }
+    initScenes(document);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+  else watch();
+})();

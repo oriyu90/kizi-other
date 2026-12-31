@@ -415,7 +415,7 @@ npm run check
 node --check scripts/sync-delivery.mjs
 ```
 
-検証器はMarkdownとHTMLの1対1、記事ID、版ルール、翻訳、5ジャンル×4画像、図仕様（`kizi-figure`）と図アセット宣言・実ファイルhash・生成HTML内配信URLの一致に加え、canonicalが`deliveryOrigin`であることを確認します。
+検証器はMarkdownとHTMLの1対1、記事ID、版ルール、翻訳、5ジャンル×4画像、図仕様（`kizi-figure`）・Sceneブロック（GPT MD形式）・図アセット宣言・実ファイルhash・生成HTML内配信URLの一致に加え、canonicalが`deliveryOrigin`であることを確認します。
 
 ## 18. 障害対応
 

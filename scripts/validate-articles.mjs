@@ -2,6 +2,7 @@ import { access, readdir, readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extractFigures, FIGURE_ASSET_EXTENSIONS as FIGURE_ASSET_CONTENT_TYPES, FIGURE_ASSET_MAX_BYTES, FIGURE_ASSETS_TOTAL_MAX_BYTES } from "./figure.mjs";
 import { validateMath } from "./math.mjs";
+import { extractScenes } from "./scene.mjs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -142,6 +143,12 @@ for (const article of manifest.articles) {
     const { figures, errors: figureErrors } = extractFigures(body);
     for (const error of figureErrors) errors.push(`${article.id}: ${error}`);
     for (const error of validateMath(body)) errors.push(`${article.id}: ${error}`);
+    // GPT MD style declarative scene blocks (see docs/article-format.md).
+    const { scenes, errors: sceneErrors } = extractScenes(body);
+    for (const error of sceneErrors) errors.push(`${article.id}: ${error}`);
+    if (scenes.length && !articleHtml.includes("data-kizi-scene")) {
+      errors.push(`${article.id}: 生成HTMLにsceneがありません`);
+    }
     const declaredAssets = new Map((article.figures || []).map((figure) => [figure.name, figure]));
     const imageFigures = figures.filter((figure) => figure.type === "image");
     let assetTotal = 0;

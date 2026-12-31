@@ -1,6 +1,6 @@
 # kizi 記事形式（正本）
 
-最終改訂: 2026-12-30
+最終改訂: 2026-12-31
 
 この文書は、kiziの記事を「記事更新」フロー（ファイルを受け取り、記事として整えて公開する作業）で作成・更新・公開するための共通契約である。`kizi`、`kizi-kougaku`、`kizi-other` の3リポジトリで同一内容を維持する。
 
@@ -77,7 +77,7 @@ Publisher（macOS / Android投稿アプリ）は昔の残骸であり、互換�
 - 本文は必ず `## 要点` から始め、3〜5項目の箇条書きにする。
 - 本論は内容を表す `##` 見出しで分け、必要な場合だけ `###`、`####` を順番に使う（見出しレベルを飛び越えない、空の見出しを作らない）。
 - 最後の本論見出しを `## 結論`、末尾を `## 出典` とする。
-- 使用できる記法: 段落、順序なし／順序付きリスト、引用、表、強調、リンク、インラインコード、コードブロック、7節の `kizi-figure`、8節のLaTeX数式。
+- 使用できる記法: 段落、順序なし／順序付きリスト、引用、表、強調、リンク、インラインコード、コードブロック、7節の `kizi-figure` とSceneブロック（GPT MD形式）、8節のLaTeX数式。
 - 表は列を増やしすぎず、スマホでも意味が伝わる見出しにする。重要な数値は図だけに置かず表・本文にも残す。
 - リンク文字列は「こちら」ではなく、リンク先の内容が分かる名称にする。
 
@@ -126,7 +126,7 @@ tags:
 
 - Markdown画像記法 `![代替テキスト](画像URL)`（画像は7節の `kizi-figure` の `image` タイプで指定する）
 - raw HTML、`iframe`、`script`、外部埋め込み、外部URLの画像・ホットリンク
-- Mermaidなど実行時JavaScriptを必要とする独自記法（`kizi-figure` の検証済み宣言的仕様だけを許可する）
+- Mermaidなど実行時JavaScriptを必要とする独自記法（`kizi-figure` とSceneブロックの検証済み宣言的仕様だけを許可する）
 - 記事ごとのJavaScript・CSSの持ち込み
 - H1の重複、見出しレベルの飛び越し、空の見出し
 - front matter外の管理用メモ、AIの作業説明、読者向けでないプロンプト
@@ -170,6 +170,44 @@ tags:
 - 画像の出典・権利を確認し、キャプションか出典一覧に明記する。`alt` は画像の内容を具体的に書く。
 - トップ画像はジャンル別の共通画像プールから選ぶ（本文画像とは別）。
 
+### 7.2 Sceneブロック（GPT MD形式）
+
+2026-12-31のユーザー指示「kiziなんだけどさ、こういうのに対応させてね（https://gpt-md.vercel.app/）」を受け、GPT MDのScene拡張記法に対応した。GPT MDは標準Markdownに、図形・座標空間・レイアウト・操作可能な要素を記述する独自拡張Sceneを加えた文書アプリで、拡張はChatGPTの文書表現に着想を得た独立実装でありOpenAI公式の記法ではない（同サイトのDocumentationによる）。kiziではSceneを、kizi-figureと同じ宣言的コンポーネントとして受け付ける。任意のraw HTML・`script`・CSS・外部参照は解禁しない。
+
+本文に `scene` フェンスで書く。文法はGPT MD Sceneリファレンスに従う。1行に1コマンド、属性は `key="value"`（値はJSON文字列として解析）、子は2スペース字下げ、テキストは `| "文字列"`。空行は無視し、タブ字下げは禁止。フェンスはバッククォート3個以上で開き、同数以上で閉じる。
+
+````markdown
+```scene
+box class="card"
+  strong
+    | "半径を変えてみる"
+canvas viewBox="0 0 240 100"
+  circle cx="120" cy="50" data-bind-r="{{radius}}" fill="#2563eb"
+label
+  | "半径"
+  input type="range" data-var="radius" min="5" max="48" value="30"
+p
+  | "半径: "
+  strong data-text="{{radius}}"
+```
+````
+
+対応範囲（`scripts/scene.mjs` が検証し静的HTMLへ変換、動きは共通ランタイムと共通CSSだけが担う）:
+
+- 文書・レイアウト要素: `section` / `article` / `box`（div）/ `inline`（span）/ `p` / `h1`〜`h6`（`h1` は記事H1と重複させないため `h2` として描画）/ `strong` 等の強調 / `code` / `pre` / `blockquote` / リスト / 表 / `hr` / `br` / `label` / `input` / `output` / `button` / `select` / `option` / `textarea` / `details` / `summary` / `figure` / `figcaption`。
+- 図形要素: `canvas`（SVG座標空間、`viewBox` 必須）/ `group` / `rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon` / `path` / `text` / `tspan` / `defs` / `linear-gradient` / `radial-gradient` / `stop` / `pattern` / `clip-path` / `mask` / `title` / `desc`。SVG属性は公開仕様の許可リスト内だけを使い、`fill` 等の色は色名・16進・rgb/hsl・`url(#id)`（同一scene内のローカル参照のみ）、`transform` は translate/rotate/scale/skew/matrix の数値指定だけを許可する。SVGの `id` はscene内で一意とし、描画時にsceneごとに接頭辞を付けて翻訳templateや他sceneと衝突させない。
+- レイアウトクラスは定義済みだけ: `card` / `panel` / `row` / `stack` / `grid` / `grid-2` / `grid-3` / `tile` / `muted` / `badge` / `spacer`。任意CSS・`style` 属性は禁止。スマホ幅ではグリッドが段階的に1列化し、320px幅まで横はみ出ししない。
+- 状態・操作: `data-var`（input/select/textareaで変数宣言。range・numberは数値、checkboxは真偽、text・select・textareaは文字列）、`data-text`（`{{変数名}}` を含むテキストで内容全体を置換）、`data-bind-*`（許可されたSVG属性へ変数を代入、式評価なし）、`data-show`（変数名または `!変数名` で条件表示）、`data-reset`（buttonで全状態を初期値へ）、共有状態（同名・同型の入力は同じ状態を共有し、初出の入力が初期値を決める。記事本文全体で共有する）、`data-plot="lissajous"`（groupに付け、`data-frequency` / `data-phase` / `data-density` の変数で制御する専用曲線）。
+- 入力種別は `range` / `number` / `checkbox` / `text` のみ。操作部品はキーボードで操作でき、タップ領域は48px以上とする。
+
+安全・互換の制限（GPT MDとの差分。いずれも公開前チェックでエラーになり公開されない）:
+
+- 未知のコマンド・許可リスト外の属性・クラス、イベントハンドラ（`onclick` 等）、`href` / `src` / `style`、外部URL参照、重複属性、重複id、不正な字下げ・引用文字列はエラー。GPT MDが警告で継続するものも、kiziでは安全側に倒して止める。
+- 1記事のsceneは最大12点、1sceneは64KiB・500ノード・字下げ12段まで。同名変数の型衝突はsceneをまたいでもエラー。
+- 旧形式の `html` / `svg` / `markup` フェンス、`data-markdown` 属性には対応しない（任意HTML解禁になるため）。
+- 初期値は静的HTMLに描画されるため、JavaScript無効でも初期状態が読める。重要な数値はsceneだけに置かず表・本文にも残す。
+- 翻訳templateにも同じsceneを入れ、テキスト・ラベルだけ翻訳する（変数名・数値・構造は変えない）。
+
 ## 8. LaTeX数式
 
 本文の数式はLaTeX表記で書ける。生成時にTemml（`scripts/math.mjs`）がMathMLへ変換して静的HTMLに埋め込むため、実行時JavaScript・Webフォント・外部CDNは不要で、JavaScript無効でも表示される。
@@ -207,14 +245,14 @@ OG画像の方式:
 ## 10. 翻訳
 
 - 基準言語は日本語（`language: ja`）。翻訳は英語（en）、ポルトガル語（pt）、ドイツ語（de）、簡体字中国語（zh-CN）、アラビア語（ar）の5言語で、同じ記事HTML内のtemplateとして持つ。別の手編集記事ファイルは作らない。
-- 翻訳templateにも同じ図・数式を入れ、ラベル・タイトル・キャプションだけを翻訳する。図の数値と `id`・`type`・`src` は変えない。画像アセットは言語共通で1つだけ配信する。
+- 翻訳templateにも同じ図・数式・sceneを入れ、ラベル・タイトル・キャプション・scene内テキストだけを翻訳する。図の数値と `id`・`type`・`src`、sceneの変数名・数値・構造は変えない。画像アセットは言語共通で1つだけ配信する。
 - `website/articles/index.json` の `translations` には、各言語の `title`、`subtitle`、`description` を入れる。生成する場合は5言語をすべて揃える。フィールド欠落時は記事メタデータだけ日本語へフォールバックし、サイト共通UIは選択言語で表示する。
 - Markdownのfront matterは日本語の `title`、`subtitle`、`description` だけを正本として維持し、翻訳メタデータを原稿Markdownへ埋め込まない。
 
 ## 11. 表示標準（文字サイズ・レイアウト・スマホ／PC）
 
 - 記事本文の標準文字サイズ（閲覧設定100%の基準）は、スマホ幅で約15px、デスクトップ1280px幅で約15.6pxとする。実装は `website/assets/reader.js` の `articleBase = Math.min(16, Math.max(15, 14.6 + innerWidth * .0008))`、CSSフォールバックは `--article-scale: 15px`。読者の閲覧設定（本文の文字サイズ倍率）はこの標準に対する相対倍率として維持する。記事タイトル・副題・表・図の文字も本文標準に合わせて調整し、見出しは本文に対する相対サイズ（em）で追随する。
-- 図（`kizi-figure` 全タイプ）・表・コードブロック・数式は本文カラム幅いっぱいに置き、左右余白を揃える。画像は中央、図見出し・キャプション・注記は左揃え（RTLは右）で統一する。図見出しは `color:var(--ink)`・14px・800でコントラストを確保する。
+- 図（`kizi-figure` 全タイプ）・scene・表・コードブロック・数式は本文カラム幅いっぱいに置き、左右余白を揃える。画像は中央、図見出し・キャプション・注記は左揃え（RTLは右）で統一する。図見出しは `color:var(--ink)`・14px・800でコントラストを確保する。
 - PC（1181px以上）では目次を本文カラム外側の左ガターへ置き、本文カラム（720〜860px）と記事ヘッダーを画面中央に揃える。1180px以下は本文最大800pxで中央寄せし目次は出さない。
 - スマホUIでは表・アニメーション・写真を完全対応とする。横はみ出しなし（320px幅まで）、表とコードブロックは横スクロール（表は先頭列固定）、図・表・コードは画面端まで左右対称に広げる（負マージンと `max-width:100%` を競合させない。競合すると幅が本文幅のまま左へ寄る）、操作部品は48px以上のタップ領域、画像はタップで原寸を別タブ表示、`viewport-fit=cover` とsafe-area対応を標準とする。
 - CSS/JSを変更したら `styles.css?v=` / `reader.js?v=` / `app.js?v=` の版数を全HTMLと生成テンプレートで上げ、Service Workerのキャッシュ名も更新して、端末に旧版が残らないようにする。
@@ -241,7 +279,7 @@ OG画像の方式:
 
 - ファイル名、`id`、日付、`order`、`issue` は一致しているか。`categories` と `heroPool` は許可値か。
 - 要点は本文の答えを3〜5項目で要約しているか。結論と出典があるか。
-- 図は `kizi-figure` 記法か。画像アセットの宣言（hash・size）と実ファイル、生成HTMLの配信URLが一致するか。`alt` とキャプションがあるか。
+- 図は `kizi-figure` 記法か。sceneは7.2節の許可範囲内か（未知コマンド・外部参照・型衝突が無いか）。画像アセットの宣言（hash・size）と実ファイル、生成HTMLの配信URLが一致するか。`alt` とキャプションがあるか。
 - LaTeX数式が正しく変換されるか。金額の `$` を誤変換していないか。
 - SNSメタ（9節）が完全か。`og:image` の実ファイルがあるか。
 - 翻訳5言語の図・数式・メタが日本語と対応しているか。
